@@ -9,6 +9,7 @@ import {
   filletLimit,
   magnitude,
   normal,
+  returnBulb,
   sampleLane,
   scale,
   straight,
@@ -21,7 +22,7 @@ import type { Piece, Pose } from "./geometry.ts";
 import { fullSpeedRadius, speedLimits, traverse } from "./speed.ts";
 
 type Family =
-  "straight" | "fillet" | "biarc" | "arc-straight-arc" | "waypoint-biarcs";
+  "straight" | "fillet" | "biarc" | "arc-straight-arc" | "waypoint-biarcs" | "return-bulb";
 export type Candidate = {
   family: Family;
   length: number;
@@ -186,6 +187,10 @@ export function* findRoute(start: Pose, end: Pose, options: RouteOptions) {
     radii.add(maxFilletRadius);
   for (let i = 1; i < 24; i++)
     radii.add(radius * (upperRadius / radius) ** (i / 24));
+
+  for (const turnRadius of radii) {
+    consider("return-bulb", returnBulb(start, end, turnRadius));
+  }
 
   for (const firstSign of [-1, 1]) {
     for (const lastSign of [-1, 1]) {

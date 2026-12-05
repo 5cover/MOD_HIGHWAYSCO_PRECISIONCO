@@ -11,6 +11,20 @@ function findRoute(...args: Parameters<typeof searchSteps>) {
   return step.value;
 }
 
+test("finds a flared return in either direction when the lane gap is less than a turning diameter", () => {
+  const start = { x: 0, y: 0, heading: 0 };
+  for (const gap of [-3.4, 3.4]) {
+    const end = { x: 0, y: gap, heading: Math.PI };
+    const limits = { cruise: roadSpeeds.country, radius: 4, approach: 90, departure: 0, maxLength: 100, monotone: false };
+    const bulb = findRoute(start, end, limits).candidates.find(candidate => candidate.family === "return-bulb");
+    assert.ok(bulb);
+    assert.equal(bulb.pieces.length, 3);
+    assert.ok(bulb.pieces.every(piece => Math.abs(piece.curvature) <= 1 / limits.radius));
+    assert.equal(Math.sign(bulb.pieces[0].curvature), -Math.sign(gap));
+    assert.ok(!findRoute(start, end, { ...limits, monotone: true }).candidates.some(candidate => candidate.family === "return-bulb"));
+  }
+});
+
 test("keeps the pinned square winner after time-slicing", () => {
   const result = findRoute(
     { x: 0, y: 0, heading: Math.PI / 2 },

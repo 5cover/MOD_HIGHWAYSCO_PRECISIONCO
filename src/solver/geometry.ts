@@ -70,6 +70,18 @@ export function straight(start: Pose, length: number): Piece {
   return { start, length, curvature: 0 };
 }
 
+// Flare outward before reversing when a semicircle cannot fit between the ports.
+export function returnBulb(start: Pose, end: Pose, radius: number): Piece[] {
+  const chord = subtract(end, start);
+  const width = dot(chord, normal(start.heading));
+  if (Math.abs(dot(chord, tangent(start.heading))) > EPSILON || Math.abs(wrap(end.heading - start.heading - Math.PI)) > EPSILON || !width || Math.abs(width) > 2 * radius) return [];
+  const flare = Math.acos((2 * radius + Math.abs(width)) / (4 * radius));
+  const turn = Math.sign(width) / radius;
+  const first = { start, curvature: -turn, length: radius * flare };
+  const middle = { start: at(first, first.length), curvature: turn, length: radius * (Math.PI + 2 * flare) };
+  return [first, middle, { start: at(middle, middle.length), curvature: -turn, length: first.length }];
+}
+
 function arcTo(start: Pose, end: Point): Piece {
   const chord = subtract(end, start);
   const distance = magnitude(chord);
