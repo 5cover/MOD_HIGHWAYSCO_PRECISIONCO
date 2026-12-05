@@ -11,17 +11,15 @@ export async function sandbox(record) {
   await testRuntime.initFromStorage();
   engine.enterSandbox();
   engine.clearAll();
-  const draw = (x, y, bx, by, cls = 'street') => {
+  const draw = (x, y, bx, by, cls = 'street', fwd = 1, back = 0) => {
     const dir = Math.atan2(by - y, bx - x);
     check(engine.commitEdit({
       kind: 'draw',
       cls,
       points: [{ x, y, z: 0, dir }, { x: bx, y: by, z: 0, dir }],
-      sections: [{ fwd: 1, back: 0 }],
+      sections: [{ fwd, back }],
     }), 'fixture road refused');
   };
-  draw(-100, 0, 0, 0);
-  draw(80, 80, 80, 180);
   engine.setRoad('street-1-one');
   performance.clearResourceTimings();
   await testRuntime.installRecord(record);
@@ -49,13 +47,79 @@ export async function sandbox(record) {
     activate();
     check(!card.hidden, 'shortcut did not show Path');
     click(80, 80);
-    check(status().startsWith('Click the open exit'), 'reversed direction was accepted: ' + status());
+    check(status().startsWith('Traffic enters'), 'reversed direction was accepted: ' + status());
     click(0, 0);
     check(status().startsWith('Click the end traffic enters'), 'source not captured: ' + status());
     click(80, 80);
     check(!button('Search').hidden, 'destination not captured: ' + status());
   };
 
+  const port = (x, y, flow, lane = 0) => {
+    const center = engine.connectTool.snapped(x, y);
+    for (const point of [...(center.portCands ?? []), center]) {
+      const snap = engine.connectTool.snapped(point.x, point.y);
+      if (snap.anchor.join?.on.lane === lane && engine.connectTool.endsAt(snap).some(end => end.flow === flow)) return snap;
+    }
+    throw new Error('Missing fixture port: ' + JSON.stringify({ x, y, flow, lane, center }));
+  };
+  const connect = async (label, start, end) => {
+    const before = state();
+    const depth = undoDepth();
+    activate();
+    engine.dispatchTool('move', start.x, start.y, false);
+    if (start.portCands?.length) {
+      const hints = document.createElement('canvas');
+      hints.width = window.innerWidth;
+      hints.height = window.innerHeight;
+      const ctx = hints.getContext('2d');
+      testRuntime.overlayLayers.find(layer => layer.modId === record.id).draw({ ctx, worldToScreen: (x, y, z) => engine.worldToScreen(x, y, z) });
+      const screen = engine.worldToScreen(start.x, start.y, start.z);
+      const pixel = ctx.getImageData(Math.round(screen.x), Math.round(screen.y), 1, 1).data;
+      check(pixel.every(channel => channel === 255), label + ': wrong port highlighted');
+    }
+    click(start.x, start.y);
+    check(status().startsWith('Click the end traffic enters'), label + ': source rejected: ' + status());
+    click(start.x, start.y);
+    check(button('Search').hidden && status().startsWith('Traffic leaves'), label + ': identical port accepted');
+    click(end.x, end.y);
+    check(!button('Search').hidden, label + ': destination rejected: ' + status());
+    button('Search').click();
+    await until(() => !button('Search').disabled);
+    check(!button('Build').hidden, label + ': ' + status());
+    check(state() === before && undoDepth() === depth, label + ': selection or Search mutated history');
+    button('Build').click();
+    check(card.hidden && undoDepth() === depth + 1, label + ': Build failed: ' + status());
+    for (const [at, selected] of [['start', start], ['end', end]]) {
+      const token = selected.anchor.join;
+      if (!engine.reads.get(token.onto) || !selected.portCands?.length) continue;
+      const join = engine.map.joins.find(join => join.end === at && join.onto === token.onto && join.on.end === token.on.end && join.on.lane === token.on.lane);
+      check(join, label + ': built join missed selected lane ' + token.on.lane);
+      const dir = (at === 'start') === (token.on.end === 'end') ? 1 : -1;
+      const hostLane = engine.rt.links.find(link => link.dir === dir && link.laneIndex === token.on.lane && engine.rt.road.lanePieces.get(link.id)?.some(piece => piece.host === token.onto));
+      const pathLane = engine.rt.links.find(link => engine.rt.road.lanePieces.get(link.id)?.some(piece => piece.host === join.stroke));
+      const [from, to] = at === 'start' ? [hostLane, pathLane] : [pathLane, hostLane];
+      check(from && to && from.succ.some(id => engine.rt.links[id].succ.includes(to.id)), label + ': no compiled movement through selected lane');
+    }
+    engine.undo();
+    check(state() === before && undoDepth() === depth, label + ': Undo did not restore the network');
+  };
+  draw(-100, 0, 0, 0, 'avenue', 2, 2);
+  draw(80, 80, 80, 180, 'avenue', 2, 2);
+  await connect('direct multi-lane connection', port(0, 0, 'out', 1), port(80, 80, 'in', 1));
+  await connect('same-end return', port(0, 0, 'out', 1), port(0, 0, 'in', 1));
+  const stubAnchor = port(0, 0, 'out', 1);
+  check(engine.commitEdit({ kind: 'draw', cls: 'street', sections: [{ fwd: 1, back: 0 }], start: { ...stubAnchor.anchor.join, dir: 0 }, points: [{ x: 40, y: stubAnchor.y, z: 0, dir: 0 }] }), 'fixture stub refused');
+  await connect('attached stub', port(40, stubAnchor.y, 'out'), port(80, 80, 'in', 1));
+  engine.clearAll();
+  draw(-100, 0, 0, 0, 'street', 1, 1);
+  await connect('two-way street return', port(0, 0, 'out'), port(0, 0, 'in'));
+  engine.clearAll();
+  draw(-100, 0, 0, 0);
+  await connect('opposite ends of one stroke', port(0, 0, 'out'), port(-100, 0, 'in'));
+  draw(80, 80, 80, 180);
+  draw(-60, -80, -60, 80);
+  await connect('junction elsewhere on host', port(0, 0, 'out'), port(80, 80, 'in'));
+  engine.undo();
   const baseline = state();
   const initialDepth = undoDepth();
   select();
@@ -127,5 +191,5 @@ export async function sandbox(record) {
   engine.enterTitle();
   engine.enterSandbox();
   check(JSON.stringify(engine.serialize().network) === saved, 'the built road did not survive native sandbox reload without the mod');
-  return { quote, position, blocked, tests: 'activate, direction, cancel, preview, overlay paint, settings, cruise, build, undo, map invalidation, crossing refusal, camera movement, unload, native reload' };
+  return { quote, position, blocked, tests: 'native lane highlight, multi-lane joins, same-end returns, opposite-end loop, attached stub, existing junction, direction, cancel, preview, settings, cruise, build, undo, map invalidation, crossing refusal, camera movement, unload, native reload' };
 }

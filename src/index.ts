@@ -1,4 +1,4 @@
-import { build, engineMismatch, evaluate, isCurrent, MAX_LENGTH, revision, selectedSpec, snapEnd } from "./native.ts";
+import { build, engineMismatch, evaluate, isCurrent, MAX_LENGTH, NATIVE_MIN_RADIUS, revision, selectedSpec, snapEnd } from "./native.ts";
 import type { Accepted, Endpoint, Engine, Pair } from "./native.ts";
 import { findRoute } from "./solver/route.ts";
 import type { Candidate } from "./solver/route.ts";
@@ -29,6 +29,7 @@ type Session = {
   start?: { endpoint: Endpoint; spec: Pair["spec"]; revision: Pair["revision"] };
   pair?: Pair;
   hover?: Endpoint;
+  hints?: Point[];
   view?: View;
   busy: boolean;
   message: string;
@@ -138,6 +139,7 @@ export default function activate(api: ModApi) {
     current.start = undefined;
     current.pair = undefined;
     current.hover = undefined;
+    current.hints = undefined;
     current.message = message;
     update();
   }
@@ -182,27 +184,27 @@ export default function activate(api: ModApi) {
     if (current.pair || event.type === "up") return true;
     const { engine, start } = current;
     const spec = start?.spec ?? selectedSpec(engine);
-    const target = spec && snapEnd(engine, event.x, event.y, start ? "end" : "start");
-    current.hover = target && target.join.onto !== start?.endpoint.join.onto ? target : undefined;
+    const pick = spec && snapEnd(engine, event.x, event.y, start ? "end" : "start");
+    current.hover = pick?.endpoint;
+    current.hints = pick?.hints;
     if (event.type !== "down") return true;
     if (start && !isCurrent(engine, start.revision, start.spec)) {
       reset(current, "The map or road settings changed. Pick the ends again.");
       return true;
     }
     if (!spec || !current.hover) {
-      current.message = spec
-        ? start ? "Click the open entrance of a different one-way lane." : "Click the open exit of a one-way lane."
-        : PICK;
+      current.message = pick?.reason ?? PICK;
     } else if (start) {
       current.pair = { start: start.endpoint, end: current.hover, revision: start.revision, spec: start.spec };
       const chord = Math.hypot(current.hover.x - start.endpoint.x, current.hover.y - start.endpoint.y);
       maxLength.value = String(Math.min(MAX_LENGTH, 4 * chord + 8 * Math.PI * 4));
       current.hover = undefined;
+      current.hints = undefined;
       current.message = "Set the limits, then Search.";
     } else {
       current.start = { endpoint: current.hover, spec, revision: revision(engine) };
       current.hover = undefined;
-      current.message = "Click the end traffic enters on a different one-way lane.";
+      current.message = "Click the end traffic enters.";
     }
     update();
     return true;
@@ -412,7 +414,8 @@ export default function activate(api: ModApi) {
       ctx.strokeStyle = "#91f3cb";
       ctx.stroke();
     }
-    for (const [point, color] of [[start?.endpoint, "#91f3cb"], [pair?.end, "#f5cf82"], [hover, "#ffffff"]] as const) {
+    const neighbors = (session.hints ?? []).map(point => [point, "#abc3ce"] as const);
+    for (const [point, color] of [...neighbors, [start?.endpoint, "#91f3cb"], [pair?.end, "#f5cf82"], [hover, "#ffffff"]] as const) {
       if (!point) continue;
       const { x, y, depth } = project(point);
       if (depth <= 0 || !Number.isFinite(x) || !Number.isFinite(y)) continue;

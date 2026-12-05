@@ -17,8 +17,8 @@ If activation fails, the error names the missing or incompatible engine capabili
 
 ## Use Path
 
-1. Select the ground-level, one-lane one-way road type you want to build. Each host must have an open end and an uninterrupted, flat, centered one-way lane, but the road classes can differ. Path optimizes for the selected type, not either host type.
-2. Click **Path** in the mod toolbar or press **P**. Click the end that traffic leaves, then the end it enters on a different road. The shortcut is rebindable in Mods settings.
+1. Select the ground-level, one-lane one-way road type you want Path to build. The roads you connect can be multi-lane, two-way, or a different class. You do not need to build a stub first.
+2. Click **Path** in the mod toolbar or press **P**. At a ground-level road end, point at the lane traffic leaves and click its highlighted point. Then click the lane traffic enters. The two lanes can belong to the same road, including opposite directions at the same end. The shortcut is rebindable in Mods settings.
 3. Choose native minimum radius, class cruise speed, or a custom radius. Set the maximum connection length (up to 1,000 m) and click **Search**.
 4. Review the guide, native construction cost, and minimum compiled speed cap along the new lane and its transitions. The free-flow estimate models the selected road type and includes a 90 m approach; it is not a prediction of traffic. Click **Build** to add the connection, or cancel with **Cancel**, **Esc**, or right-click. One native **Undo** removes the build.
 
