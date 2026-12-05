@@ -43,6 +43,25 @@
   margin-bottom: 12px;
 }
 
+.precision-path .precision-bounds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line, #777669);
+  border-radius: 6px;
+}
+
+.precision-path .precision-bounds legend {
+  padding: 0 4px;
+}
+
+.precision-path .precision-check {
+  display: flex;
+  align-items: center;
+}
+
 .precision-path input,
 .precision-path select,
 .precision-path button {

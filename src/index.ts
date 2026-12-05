@@ -1,4 +1,4 @@
-import { build, engineMismatch, evaluate, isCurrent, MAX_LENGTH, NATIVE_MIN_RADIUS, revision, selectedSpec, snapEnd } from "./native.ts";
+import { build, engineMismatch, evaluate, isCurrent, MAX_LENGTH, revision, selectedSpec, snapEnd } from "./native.ts";
 import type { Accepted, Endpoint, Engine, Pair } from "./native.ts";
 import { findRoute } from "./solver/route.ts";
 import type { Candidate } from "./solver/route.ts";
@@ -58,17 +58,23 @@ export default function activate(api: ModApi) {
     <div class="precision-fields" hidden>
       <label>Minimum radius
         <select name="radius-mode">
-          <option value="native">Native minimum (4 m)</option>
-          <option value="cruise">Class cruise speed</option>
           <option value="custom">Custom radius</option>
+          <option value="cruise">Class cruise speed</option>
         </select>
       </label>
-      <label class="precision-custom" hidden>Custom radius (m)
+      <label class="precision-custom">Minimum radius (m)
         <input name="radius" type="number" step="any" value="4" required>
       </label>
+      <label>Approach distance (m)<input name="approach" type="number" min="0" step="any" value="90" required></label>
+      <label>Departure distance (m)<input name="departure" type="number" min="0" step="any" value="0" required></label>
       <label>Maximum path length (m)
         <input name="length" type="number" step="any" required>
       </label>
+      <fieldset class="precision-bounds"><legend>Centreline bounds (optional)</legend>
+        <label>Min X<input name="min-x" type="number" step="any"></label><label>Min Y<input name="min-y" type="number" step="any"></label>
+        <label>Max X<input name="max-x" type="number" step="any"></label><label>Max Y<input name="max-y" type="number" step="any"></label>
+      </fieldset>
+      <label class="precision-check"><input name="monotone" type="checkbox"> Require monotone turn direction</label>
     </div>
     <p class="precision-result" hidden></p>
     <div class="precision-actions">
@@ -83,11 +89,17 @@ export default function activate(api: ModApi) {
   const radiusMode = card.querySelector<HTMLSelectElement>('[name="radius-mode"]')!;
   const customRadius = card.querySelector<HTMLInputElement>('[name="radius"]')!;
   const maxLength = card.querySelector<HTMLInputElement>('[name="length"]')!;
+  const approach = card.querySelector<HTMLInputElement>('[name="approach"]')!;
+  const departure = card.querySelector<HTMLInputElement>('[name="departure"]')!;
+  const monotone = card.querySelector<HTMLInputElement>('[name="monotone"]')!;
+  const boundInputs = ["min-x", "min-y", "max-x", "max-y"].map((name) => card.querySelector<HTMLInputElement>(`[name="${name}"]`)!);
   const searchButton = card.querySelector<HTMLButtonElement>(".precision-search")!;
   const buildButton = card.querySelector<HTMLButtonElement>(".precision-build")!;
   const cancelButton = card.querySelector<HTMLButtonElement>(".precision-cancel")!;
   customRadius.min = String(NATIVE_MIN_RADIUS);
   customRadius.max = "2000";
+  customRadius.value = "4";
+  radiusMode.value = "custom";
   maxLength.min = "1";
   maxLength.max = String(MAX_LENGTH);
 
@@ -111,7 +123,7 @@ export default function activate(api: ModApi) {
     buildButton.disabled = building || !view;
     summary.hidden = !view;
     summary.textContent = view
-      ? `${api.format.number(view.native.length, 1)} m  |  Cost: ${api.format.number(view.native.price)}\nConnection speed cap: ${api.format.speedMps(view.native.speed)}\nFree-flow estimate: ${api.format.number(view.route.metrics.corridorSeconds, 1)} s (includes 90 m approach)`
+      ? `${api.format.number(view.native.length, 1)} m  |  Cost: ${api.format.number(view.native.price)}\nConnection speed cap: ${api.format.speedMps(view.native.speed)}\nFree-flow estimate: ${api.format.number(view.route.metrics.corridorSeconds, 1)} s`
       : "";
   }
 
@@ -184,7 +196,7 @@ export default function activate(api: ModApi) {
     } else if (start) {
       current.pair = { start: start.endpoint, end: current.hover, revision: start.revision, spec: start.spec };
       const chord = Math.hypot(current.hover.x - start.endpoint.x, current.hover.y - start.endpoint.y);
-      maxLength.value = String(Math.min(MAX_LENGTH, Math.ceil(4 * chord + 8 * Math.PI * NATIVE_MIN_RADIUS)));
+      maxLength.value = String(Math.min(MAX_LENGTH, 4 * chord + 8 * Math.PI * 4));
       current.hover = undefined;
       current.message = "Set the limits, then Search.";
     } else {
@@ -204,10 +216,23 @@ export default function activate(api: ModApi) {
       reset(current, "The map or road settings changed. Pick the ends again.");
       return;
     }
-    if (!maxLength.reportValidity() || (radiusMode.value === "custom" && !customRadius.reportValidity())) return;
+    if (!maxLength.reportValidity() || !approach.reportValidity() || !departure.reportValidity() || (radiusMode.value === "custom" && !customRadius.reportValidity())) return;
     const cruise = radiusMode.value === "cruise";
-    const radius = radiusMode.value === "custom" ? customRadius.valueAsNumber : NATIVE_MIN_RADIUS;
+    const radius = cruise ? fullSpeedRadius(pair.spec.speed) : customRadius.valueAsNumber;
     const max = maxLength.valueAsNumber;
+    const boundsValues = boundInputs.map((input) => input.value === "" ? undefined : input.valueAsNumber);
+    const hasBounds = boundsValues.some((value) => value !== undefined);
+    if (hasBounds && boundsValues.some((value) => value === undefined || !Number.isFinite(value))) {
+      current.message = "Enter all four centreline bounds, or leave them all blank.";
+      update();
+      return;
+    }
+    const bounds = hasBounds ? boundsValues as number[] : undefined;
+    if (bounds && (bounds[0] >= bounds[2] || bounds[1] >= bounds[3])) {
+      current.message = "Each minimum bound must be less than its maximum.";
+      update();
+      return;
+    }
     if (Math.hypot(pair.end.x - pair.start.x, pair.end.y - pair.start.y) > max) {
       current.message = "The ends are farther apart than the maximum path length.";
       update();
@@ -220,11 +245,12 @@ export default function activate(api: ModApi) {
     update();
     const solver = findRoute(pair.start, pair.end, {
       cruise: pair.spec.speed,
-      radius: cruise ? 1.15 * fullSpeedRadius(pair.spec.speed) : radius,
+      radius: cruise ? 1.15 * radius : radius,
       maxLength: max,
-      approach: 90,
-      departure: 0,
-      monotone: false,
+      approach: approach.valueAsNumber,
+      departure: departure.valueAsNumber,
+      bounds,
+      monotone: monotone.checked,
     });
 
     const currentSearch = () => session === current && current.busy && liveEngine() === current.engine && ownsPointer(current.engine);
