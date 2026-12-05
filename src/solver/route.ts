@@ -51,6 +51,7 @@ export function* findRoute(start: Pose, end: Pose, options: RouteOptions) {
   const distance = magnitude(chord);
   const direction = angleOf(chord);
   const fastest = new Map<Family, Candidate>();
+  const sampled: Candidate[] = [];
   let shortest: Candidate | undefined;
   let cruising: Candidate | undefined;
   let evaluated = 0;
@@ -58,7 +59,7 @@ export function* findRoute(start: Pose, end: Pose, options: RouteOptions) {
     evaluated,
     shortest,
     cruising,
-    candidates: [...fastest.values()].sort(
+    candidates: sampled.sort(
       (a, b) =>
         a.metrics.corridorSeconds - b.metrics.corridorSeconds ||
         a.length - b.length,
@@ -106,17 +107,7 @@ export function* findRoute(start: Pose, end: Pose, options: RouteOptions) {
       return Infinity;
 
     const lane = sampleLane(pieces);
-    const lowerBound = (approach + lane.length + departure) / cruise;
     const best = fastest.get(family);
-    if (
-      best &&
-      lowerBound > best.metrics.corridorSeconds + LENGTH_EPSILON &&
-      shortest &&
-      lane.length >= shortest.length &&
-      cruising &&
-      lane.length >= cruising.length
-    )
-      return Infinity;
     const limits = speedLimits(lane, cruise);
     const metrics = traverse(lane.length, limits, cruise, approach, departure);
     evaluated++;
@@ -127,6 +118,7 @@ export function* findRoute(start: Pose, end: Pose, options: RouteOptions) {
       pieces,
       metrics,
     };
+    sampled.push(candidate);
     if (!shortest || lane.length < shortest.length - LENGTH_EPSILON)
       shortest = candidate;
     if (
@@ -152,7 +144,6 @@ export function* findRoute(start: Pose, end: Pose, options: RouteOptions) {
   ) {
     yield;
     consider("straight", [straight(start, distance)]);
-    if (fastest.size > 0) return result();
   }
 
   yield;

@@ -24,6 +24,16 @@
   margin: 0 0 10px;
 }
 
+.precision-strategies {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.precision-strategies select {
+  width: 100%;
+}
+
 .precision-diagnostics {
   margin-bottom: 10px;
 }

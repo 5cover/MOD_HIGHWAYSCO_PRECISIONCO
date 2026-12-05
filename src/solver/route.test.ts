@@ -11,6 +11,17 @@ function findRoute(...args: Parameters<typeof searchSteps>) {
   return step.value;
 }
 
+test("retains ranked alternatives within a route family for native checks", () => {
+  const result = findRoute(
+    { x: 0, y: 0, heading: Math.PI / 2 },
+    { x: 100, y: 100, heading: 0 },
+    { cruise: roadSpeeds.avenue, radius: 4, approach: 90, departure: 0, maxLength: 700, monotone: false },
+  );
+  const fillets = result.candidates.filter(candidate => candidate.family === "fillet");
+  assert.ok(fillets.length > 1);
+  assert.ok(fillets.every((candidate, index) => index === 0 || fillets[index - 1].metrics.corridorSeconds <= candidate.metrics.corridorSeconds));
+});
+
 test("finds a flared return in either direction when the lane gap is less than a turning diameter", () => {
   const start = { x: 0, y: 0, heading: 0 };
   for (const gap of [-3.4, 3.4]) {

@@ -31,6 +31,7 @@ type Session = {
   hover?: Endpoint;
   hints?: Point[];
   view?: View;
+  views?: View[];
   busy: boolean;
   message: string;
 };
@@ -39,6 +40,14 @@ const ID = "path";
 const PICK = "Select a ground-level, one-lane one-way road, then click the end traffic leaves.";
 const ROAD_CONTROLS = ["roadId", "roadPick", "roadTrees", "roadMedian", "height", "snap", "drawMode", "laneMode"];
 const GAME_SCREENS = new Set(["sandbox", "campaign", "editor", "bench", "proof"]);
+const FAMILY_LABELS: Record<Candidate["family"], string> = {
+  straight: "Straight equivalent",
+  fillet: "Simple curve / Connect-like",
+  biarc: "Two-arc curve",
+  "arc-straight-arc": "Arc-straight-arc / Connect-like",
+  "waypoint-biarcs": "Waypoint curves",
+  "return-bulb": "Return bulb",
+};
 
 export default function activate(api: ModApi) {
   function reject(reason: string): never {
@@ -77,6 +86,9 @@ export default function activate(api: ModApi) {
       </fieldset>
       <label class="precision-check"><input name="monotone" type="checkbox"> Require monotone turn direction</label>
     </div>
+    <label class="precision-strategies" hidden>Strategy
+      <select aria-label="Strategy"></select>
+    </label>
     <p class="precision-result" hidden></p>
     <details class="precision-diagnostics" hidden>
       <summary>Solution parameters</summary>
@@ -89,6 +101,8 @@ export default function activate(api: ModApi) {
     </div>`;
   const status = card.querySelector<HTMLElement>(".precision-status")!;
   const summary = card.querySelector<HTMLElement>(".precision-result")!;
+  const strategies = card.querySelector<HTMLElement>(".precision-strategies")!;
+  const strategySelect = strategies.querySelector<HTMLSelectElement>("select")!;
   const diagnostics = card.querySelector<HTMLDetailsElement>(".precision-diagnostics")!;
   const parameters = diagnostics.querySelector<HTMLTextAreaElement>("textarea")!;
   const fields = card.querySelector<HTMLElement>(".precision-fields")!;
@@ -129,6 +143,14 @@ export default function activate(api: ModApi) {
     buildButton.hidden = !view;
     buildButton.disabled = building || !view;
     summary.hidden = !view;
+    strategies.hidden = !view;
+    strategySelect.replaceChildren(...(session?.views ?? []).map((item, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = `${index === 0 ? "Fastest - " : ""}${FAMILY_LABELS[item.route.family]} - ${api.format.number(item.route.metrics.corridorSeconds, 1)} s - ${api.format.number(item.native.length, 1)} m`;
+      option.selected = item === view;
+      return option;
+    }));
     diagnostics.hidden = !view;
     parameters.value = view?.diagnostics ?? "";
     summary.textContent = view
@@ -139,6 +161,7 @@ export default function activate(api: ModApi) {
   function clearSearch(current: Session) {
     clearTimeout(task);
     current.view = undefined;
+    current.views = undefined;
     current.busy = false;
   }
 
@@ -249,7 +272,7 @@ export default function activate(api: ModApi) {
       return;
     }
 
-    current.view = undefined;
+    clearSearch(current);
     current.busy = true;
     current.message = "Searching route families...";
     update();
@@ -276,9 +299,7 @@ export default function activate(api: ModApi) {
       do {
         const next = solver.next();
         if (next.done) {
-          const { candidates, shortest, cruising, evaluated } = next.value;
-          const ranked = [...new Set([...(shortest ? [shortest] : []), ...(cruising ? [cruising] : []), ...candidates])];
-          ranked.sort((a, b) => a.metrics.corridorSeconds - b.metrics.corridorSeconds || a.length - b.length);
+          const { candidates: ranked, evaluated } = next.value;
           if (!ranked.length) {
             finish(cruise ? "No sampled route meets the cruise radius and length limits." : "No sampled route meets these limits.");
             return;
@@ -286,47 +307,50 @@ export default function activate(api: ModApi) {
           current.message = "Checking the shortlist in the native editor...";
           update();
           let reason = "";
-          const shortlist = ranked.map(route => ({ route, verdict: "not checked" }));
+          const families = new Set(ranked.map(route => route.family));
+          const accepted = new Map<Candidate["family"], { route: Candidate; native: Accepted }>();
+          const shortlist: { route: Candidate; verdict: string }[] = [];
+          let index = 0;
           const validateNext = () => {
             if (!currentSearch()) return;
             if (!isCurrent(current.engine, pair.revision, pair.spec)) {
               reset(current, "The map or road settings changed. Pick the ends again.");
               return;
             }
-            const route = ranked.shift();
-            if (!route) {
-              finish(`${cruise ? "No sampled route was accepted at class cruise speed." : "No sampled route passed construction checks."}${reason ? " " + reason : ""}`);
+            while (index < ranked.length && accepted.has(ranked[index].family)) index++;
+            const route = ranked[index++];
+            if (!route || accepted.size === families.size) {
+              current.views = [...accepted.values()].map(({ route, native }) => ({
+                route, native, radius, cruise,
+                diagnostics: JSON.stringify({
+                  format: "precision-and-co-search-v1",
+                  units: { distance: "m", speed: "m/s", time: "s", heading: "radians", curvature: "1/m" },
+                  start: pair.start, end: pair.end, road: pair.spec,
+                  radiusMode: radiusMode.value, minimumRadius: radius,
+                  solverOptions: { ...options, bounds: options.bounds ?? null },
+                  evaluated, shortlist, selected: route,
+                  native: { length: native.length, speed: native.speed, price: native.price },
+                }, null, 2),
+              }));
+              current.view = current.views[0];
+              finish(current.view ? "Native checks passed. The line on the map is a Path guide." : `${cruise ? "No sampled route was accepted at class cruise speed." : "No sampled route passed construction checks."}${reason ? " " + reason : ""}`);
               return;
             }
+            const entry = { route, verdict: "not checked" };
+            shortlist.push(entry);
             try {
               const checked = evaluate(current.engine, pair, route, radius, cruise);
               if (!currentSearch()) return;
-              const entry = shortlist.find(item => item.route === route)!;
               if (typeof checked !== "string" && checked.length <= max + 1e-6) {
                 entry.verdict = "accepted";
-                const diagnostics = JSON.stringify({
-                  format: "precision-and-co-search-v1",
-                  units: { distance: "m", speed: "m/s", time: "s", heading: "radians", curvature: "1/m" },
-                  start: pair.start,
-                  end: pair.end,
-                  road: pair.spec,
-                  radiusMode: radiusMode.value,
-                  minimumRadius: radius,
-                  solverOptions: { ...options, bounds: options.bounds ?? null },
-                  evaluated,
-                  shortlist,
-                  selected: route,
-                  native: { length: checked.length, speed: checked.speed, price: checked.price },
-                }, null, 2);
-                current.view = { route, native: checked, radius, cruise, diagnostics };
-                finish("Native checks passed. The line on the map is a Path guide.");
-                return;
+                accepted.set(route.family, { route, native: checked });
+              } else {
+                entry.verdict = typeof checked === "string" ? checked : "The fitted lane is longer than the limit.";
+                reason ||= entry.verdict;
               }
-              entry.verdict = typeof checked === "string" ? checked : "The fitted lane is longer than the limit.";
-              reason ||= entry.verdict;
             } catch (error) {
               api.mod.warn("Could not evaluate a native draft", error);
-              shortlist.find(item => item.route === route)!.verdict = "The native draft could not be evaluated.";
+              entry.verdict = "The native draft could not be evaluated.";
               reason ||= "The native draft could not be evaluated.";
             }
             task = window.setTimeout(validateNext, 0);
@@ -347,6 +371,11 @@ export default function activate(api: ModApi) {
     update();
   });
   searchButton.addEventListener("click", search);
+  strategySelect.addEventListener("change", () => {
+    if (!session?.views) return;
+    session.view = session.views[Number(strategySelect.value)];
+    update();
+  });
   cancelButton.addEventListener("click", close);
   buildButton.addEventListener("click", () => {
     const current = session;
