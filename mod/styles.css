@@ -24,6 +24,27 @@
   margin: 0 0 10px;
 }
 
+.precision-diagnostics {
+  margin-bottom: 10px;
+}
+
+.precision-diagnostics summary {
+  cursor: pointer;
+}
+
+.precision-diagnostics textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 120px;
+  margin-top: 6px;
+  padding: 8px;
+  color: inherit;
+  background: var(--wash, #383e35);
+  border: 1px solid var(--line, #777669);
+  border-radius: 6px;
+  font: 12px/1.35 monospace;
+}
+
 .precision-result {
   padding: 8px;
   border: 1px solid var(--line, #777669);

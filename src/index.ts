@@ -23,7 +23,7 @@ type ModApi = {
   overlay: { registerLayer(id: string, draw: (layer: Overlay) => void): void };
   format: { number(value: number, digits?: number): string; speedMps(value: number): string };
 };
-type View = { route: Candidate; native: Accepted; radius: number; cruise: boolean };
+type View = { route: Candidate; native: Accepted; radius: number; cruise: boolean; diagnostics: string };
 type Session = {
   engine: Engine;
   start?: { endpoint: Endpoint; spec: Pair["spec"]; revision: Pair["revision"] };
@@ -78,6 +78,10 @@ export default function activate(api: ModApi) {
       <label class="precision-check"><input name="monotone" type="checkbox"> Require monotone turn direction</label>
     </div>
     <p class="precision-result" hidden></p>
+    <details class="precision-diagnostics" hidden>
+      <summary>Solution parameters</summary>
+      <textarea aria-label="Solution parameters" readonly spellcheck="false"></textarea>
+    </details>
     <div class="precision-actions">
       <button type="button" class="precision-search">Search</button>
       <button type="button" class="precision-build">Build</button>
@@ -85,6 +89,8 @@ export default function activate(api: ModApi) {
     </div>`;
   const status = card.querySelector<HTMLElement>(".precision-status")!;
   const summary = card.querySelector<HTMLElement>(".precision-result")!;
+  const diagnostics = card.querySelector<HTMLDetailsElement>(".precision-diagnostics")!;
+  const parameters = diagnostics.querySelector<HTMLTextAreaElement>("textarea")!;
   const fields = card.querySelector<HTMLElement>(".precision-fields")!;
   const customField = card.querySelector<HTMLElement>(".precision-custom")!;
   const radiusMode = card.querySelector<HTMLSelectElement>('[name="radius-mode"]')!;
@@ -123,6 +129,8 @@ export default function activate(api: ModApi) {
     buildButton.hidden = !view;
     buildButton.disabled = building || !view;
     summary.hidden = !view;
+    diagnostics.hidden = !view;
+    parameters.value = view?.diagnostics ?? "";
     summary.textContent = view
       ? `${api.format.number(view.native.length, 1)} m  |  Cost: ${api.format.number(view.native.price)}\nConnection speed cap: ${api.format.speedMps(view.native.speed)}\nFree-flow estimate: ${api.format.number(view.route.metrics.corridorSeconds, 1)} s`
       : "";
@@ -245,7 +253,7 @@ export default function activate(api: ModApi) {
     current.busy = true;
     current.message = "Searching route families...";
     update();
-    const solver = findRoute(pair.start, pair.end, {
+    const options = {
       cruise: pair.spec.speed,
       radius: cruise ? 1.15 * radius : radius,
       maxLength: max,
@@ -253,7 +261,8 @@ export default function activate(api: ModApi) {
       departure: departure.valueAsNumber,
       bounds,
       monotone: monotone.checked,
-    });
+    };
+    const solver = findRoute(pair.start, pair.end, options);
 
     const currentSearch = () => session === current && current.busy && liveEngine() === current.engine && ownsPointer(current.engine);
     const finish = (message: string) => {
@@ -267,7 +276,7 @@ export default function activate(api: ModApi) {
       do {
         const next = solver.next();
         if (next.done) {
-          const { candidates, shortest, cruising } = next.value;
+          const { candidates, shortest, cruising, evaluated } = next.value;
           const ranked = [...new Set([...(shortest ? [shortest] : []), ...(cruising ? [cruising] : []), ...candidates])];
           ranked.sort((a, b) => a.metrics.corridorSeconds - b.metrics.corridorSeconds || a.length - b.length);
           if (!ranked.length) {
@@ -277,6 +286,7 @@ export default function activate(api: ModApi) {
           current.message = "Checking the shortlist in the native editor...";
           update();
           let reason = "";
+          const shortlist = ranked.map(route => ({ route, verdict: "not checked" }));
           const validateNext = () => {
             if (!currentSearch()) return;
             if (!isCurrent(current.engine, pair.revision, pair.spec)) {
@@ -291,14 +301,32 @@ export default function activate(api: ModApi) {
             try {
               const checked = evaluate(current.engine, pair, route, radius, cruise);
               if (!currentSearch()) return;
+              const entry = shortlist.find(item => item.route === route)!;
               if (typeof checked !== "string" && checked.length <= max + 1e-6) {
-                current.view = { route, native: checked, radius, cruise };
+                entry.verdict = "accepted";
+                const diagnostics = JSON.stringify({
+                  format: "precision-and-co-search-v1",
+                  units: { distance: "m", speed: "m/s", time: "s", heading: "radians", curvature: "1/m" },
+                  start: pair.start,
+                  end: pair.end,
+                  road: pair.spec,
+                  radiusMode: radiusMode.value,
+                  minimumRadius: radius,
+                  solverOptions: { ...options, bounds: options.bounds ?? null },
+                  evaluated,
+                  shortlist,
+                  selected: route,
+                  native: { length: checked.length, speed: checked.speed, price: checked.price },
+                }, null, 2);
+                current.view = { route, native: checked, radius, cruise, diagnostics };
                 finish("Native checks passed. The line on the map is a Path guide.");
                 return;
               }
-              reason ||= typeof checked === "string" ? checked : "The fitted lane is longer than the limit.";
+              entry.verdict = typeof checked === "string" ? checked : "The fitted lane is longer than the limit.";
+              reason ||= entry.verdict;
             } catch (error) {
               api.mod.warn("Could not evaluate a native draft", error);
+              shortlist.find(item => item.route === route)!.verdict = "The native draft could not be evaluated.";
               reason ||= "The native draft could not be evaluated.";
             }
             task = window.setTimeout(validateNext, 0);

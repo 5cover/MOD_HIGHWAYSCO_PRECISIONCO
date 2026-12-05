@@ -139,6 +139,13 @@ export async function sandbox(record) {
   await until(() => !button('Search').disabled);
   check(!button('Build').hidden, 'native evaluation did not accept a path: ' + status());
   check(state() === baseline && undoDepth() === initialDepth, 'search mutated map or history');
+  const details = card.querySelector('.precision-diagnostics');
+  const parameters = details.querySelector('textarea');
+  const report = JSON.parse(parameters.value);
+  check(!details.hidden && parameters.readOnly, 'solution parameters are not available for copying');
+  check(report.format === 'precision-and-co-search-v1' && report.start.x === 0 && report.start.y === 0 && report.end.x === 80 && report.end.y === 80, 'solution parameters have incorrect endpoints');
+  check(report.solverOptions.radius === 4 && report.solverOptions.approach === 90 && report.solverOptions.bounds === null && report.road.cls === 'street', 'solution parameters have incorrect settings');
+  check(report.evaluated > 0 && report.shortlist.some(item => item.verdict === 'accepted' && item.route.family === report.selected.family), 'solution parameters lack the accepted candidate');
   const quote = card.querySelector('.precision-result').textContent;
   const position = engine.worldToScreen(40, 20, 0);
   const overlay = document.createElement('canvas');
@@ -151,6 +158,7 @@ export async function sandbox(record) {
   length.value = '10';
   length.dispatchEvent(new Event('input', { bubbles: true }));
   check(button('Build').hidden, 'settings did not invalidate accepted draft');
+  check(details.hidden && parameters.value === '', 'stale solution parameters remained visible');
   button('Search').click();
   check(status().includes('farther apart') && button('Build').hidden, 'short length produced a build');
   length.value = '150';

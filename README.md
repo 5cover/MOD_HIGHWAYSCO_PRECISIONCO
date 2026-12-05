@@ -24,6 +24,8 @@ If activation fails, the error names the missing or incompatible engine capabili
 
 Path checks a shortlist from a finite geometric search. A failed search does not mean no possible route exists. Class cruise mode checks the compiled lane and its transitions, so a connection to a slower road can be buildable without meeting that mode. In Campaign, the native editor still controls available roads, build phases, boundaries, and costs. The guide is a mod overlay, not the native road ghost.
 
+To share a result for investigation, open **Solution parameters** beneath the result and copy the JSON. It records the endpoints, search settings, selected geometry, and native shortlist verdicts. The surrounding map is not included, so native construction refusals may also require the map layout.
+
 ## Development
 
 ```sh
