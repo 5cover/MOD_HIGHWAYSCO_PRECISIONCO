@@ -1,0 +1,20 @@
+{
+  "id": "precision-and-co",
+  "name": "Precision & Co.",
+  "version": "0.1.0",
+  "description": "Path searches for a faster ground-level connection between two open one-way lane ends in Sandbox.",
+  "apiVersion": 1,
+  "entry": "index.js",
+  "styles": "styles.css",
+  "minGameVersion": "0.48.1",
+  "maxGameVersion": "0.48.1",
+  "permissions": ["events", "input", "overlay", "store", "ui", "world"],
+  "settings": [
+    {
+      "key": "keybind.path",
+      "type": "keybind",
+      "label": "Path shortcut",
+      "default": "KeyP"
+    }
+  ]
+}

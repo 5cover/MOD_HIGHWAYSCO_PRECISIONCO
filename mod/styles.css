@@ -1,0 +1,81 @@
+.precision-path {
+  width: min(320px, calc(100vw - 32px));
+  padding: 14px;
+  background: var(--glass-sheet, #2e322d);
+  color: var(--fg, #fff4e2);
+  border: 1px solid var(--line, #777669);
+  border-radius: 12px;
+  box-shadow: 0 8px 26px #0005;
+  font: 14px/1.35 var(--sans, system-ui);
+  pointer-events: auto;
+}
+
+.precision-path [hidden] {
+  display: none;
+}
+
+.precision-path h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.precision-status,
+.precision-result {
+  margin: 0 0 10px;
+}
+
+.precision-result {
+  padding: 8px;
+  border: 1px solid var(--line, #777669);
+  border-radius: 6px;
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}
+
+.precision-fields,
+.precision-fields label {
+  display: grid;
+  gap: 5px;
+}
+
+.precision-fields {
+  gap: 9px;
+  margin-bottom: 12px;
+}
+
+.precision-path input,
+.precision-path select,
+.precision-path button {
+  min-height: 32px;
+  border: 1px solid var(--line, #777669);
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: inherit;
+  background: var(--wash, #383e35);
+  font: inherit;
+}
+
+.precision-path :is(input, select, button):focus-visible {
+  outline: 2px solid #91f3cb;
+  outline-offset: 2px;
+}
+
+.precision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.precision-path button:not(:disabled) {
+  cursor: pointer;
+}
+
+.precision-path .precision-build {
+  background: #91f3cb;
+  color: #18312e;
+  font-weight: 700;
+}
+
+.precision-path button:disabled {
+  opacity: 0.55;
+}
