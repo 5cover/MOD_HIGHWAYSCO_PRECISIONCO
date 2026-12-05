@@ -1,7 +1,6 @@
 import { at, curveToolStrokes, sampleLane } from "./solver/geometry.ts";
 import type { Pose } from "./solver/geometry.ts";
 import type { Candidate } from "./solver/route.ts";
-import { BIN_METERS } from "./solver/speed.ts";
 
 type End = "start" | "end";
 type RoadClass = "street" | "avenue" | "highway";
@@ -26,7 +25,6 @@ type Link = {
 type LanePiece = { host: number; s0: number; s1: number; fwd: number[]; back: number[] };
 type Network = {
   links: Link[];
-  crossings: unknown[];
   road: {
     lanePieces: Map<number, LanePiece[]>;
     linksOfLane: Map<number, number[]>;
@@ -225,15 +223,16 @@ function inspectGesture(engine: Engine, pair: Pair, candidate: Candidate, minimu
   if (!reads || !read || stroke?.cls !== pair.spec.cls) return "The game did not form a road of the selected class.";
   const compiled = engine.releaseCompile(map);
   const spans = laneSpans(compiled);
-  const drawnSpans = spans.filter(span => span.host === drawn.stroke && span.s1 > drawn.from + FIT_TOLERANCE && span.s0 < drawn.to - FIT_TOLERANCE);
-  if (drawnSpans.length !== 1) return "The game split the proposed lane into multiple sections, or did not compile it.";
-  if (compiled.crossings.length !== engine.rt.crossings.length) return "The draft changes the number of road crossings.";
-  const lane = drawnSpans[0];
-  if (lane.link.dir !== 1 || lane.off !== 0) return "The fitted lane has the wrong direction or offset.";
+  const drawnSpans = spans.filter(span => span.host === drawn.stroke && span.s1 > drawn.from + FIT_TOLERANCE && span.s0 < drawn.to - FIT_TOLERANCE).sort((a, b) => a.s0 - b.s0);
+  if (!drawnSpans.length || drawnSpans.some(span => span.link.dir !== 1 || span.off !== 0)) return "The fitted lane has the wrong direction or offset.";
+  for (let i = 1; i < drawnSpans.length; i++) {
+    const previous = drawnSpans[i - 1].link;
+    const next = drawnSpans[i].link;
+    if (!previous.succ.some(id => compiled.links[id]?.succ.includes(next.id))) return "The proposed lane is interrupted at a crossing.";
+  }
 
   const attachments = new Set<Join>();
   const transitions: Link[] = [];
-  const endpointMovements = new Set<Link>();
   for (const [end, endpoint] of [["start", pair.start], ["end", pair.end]] as const) {
     const anchor = endpoint.join;
     const original = engine.reads.get(anchor.onto);
@@ -262,11 +261,11 @@ function inspectGesture(engine: Engine, pair: Pair, candidate: Candidate, minimu
     let connector: Link | undefined;
     for (const span of spans) {
       if (span.host !== anchor.onto || span.link.dir !== dir) continue;
-      const [from, to] = end === "start" ? [span.link, lane.link] : [lane.link, span.link];
+      const pathLink = (end === "start" ? drawnSpans[0] : drawnSpans[drawnSpans.length - 1]).link;
+      const [from, to] = end === "start" ? [span.link, pathLink] : [pathLink, span.link];
       for (const id of from.succ) {
         const movement = compiled.links[id];
         if (movement.kind !== "conn" || !movement.succ.includes(to.id)) continue;
-        endpointMovements.add(movement);
         if (Math.abs(span.off - off) < FIT_TOLERANCE) connector = movement;
       }
     }
@@ -283,57 +282,25 @@ function inspectGesture(engine: Engine, pair: Pair, candidate: Candidate, minimu
     return Math.abs(join.at - expected.at) > FIT_TOLERANCE || serialized({ ...join, at: expected.at }) !== serialized(expected);
   })) return "The draft changes other connections.";
 
-  // Match old lanes by station rather than transient compiled link IDs.
-  const oldToNew = new Map<number, number>();
-  const byHost = new Map<number, typeof spans>();
-  for (const span of spans) {
-    const group = byHost.get(span.host);
-    if (group) group.push(span);
-    else byHost.set(span.host, [span]);
-  }
-  for (const old of laneSpans(engine.rt)) {
-    const station = (old.s0 + old.s1) / 2 + stationOffset(old.host);
-    const replacement = byHost.get(mappedHost(old.host))?.find(span => span.link.dir === old.link.dir && span.off === old.off && span.s0 <= station && span.s1 >= station);
-    if (!replacement) return "The draft changes an existing lane.";
-    oldToNew.set(old.link.id, replacement.link.id);
-  }
-  const accounted = new Set([lane.link.id, ...oldToNew.values()]);
-  if (spans.some(span => !accounted.has(span.link.id))) return "The draft divides an existing lane.";
-  const movements = (rt: Network, ids?: Map<number, number>, excluded?: Set<Link>) => {
-    const edges: string[] = [];
-    for (const from of rt.links) {
-      if (from.kind !== "lane") continue;
-      for (const id of from.succ) {
-        const connector = rt.links[id];
-        if (excluded?.has(connector)) continue;
-        for (const to of connector.succ) edges.push(`${ids?.get(from.id) ?? from.id}:${ids?.get(to) ?? to}`);
-      }
-    }
-    return edges.sort().join(",");
-  };
-  if (movements(engine.rt, oldToNew) !== movements(compiled, undefined, endpointMovements)) return "The draft changes existing traffic movements.";
-
   const length = drawn.to - drawn.from;
   if (!Number.isFinite(length) || length <= 0 || Math.abs(length - candidate.length) > FIT_TOLERANCE || read.arcs.some(arc => arc.s + arc.len > drawn.from + FIT_TOLERANCE && arc.s < drawn.to - FIT_TOLERANCE && Math.abs(arc.k) > 1 / (minimumRadius - 0.02))) {
     return "The fitted lane does not preserve the requested geometry.";
   }
 
   // Native connectors take over where the compiler trims the lane at a join.
-  const { link, s0, s1 } = lane;
-  const start = Math.max(drawn.from, s0);
-  const end = Math.min(drawn.to, s1);
-  if (!(end > start)) return "The compiled lane is missing the connection.";
-  const laneStation = (station: number) => link.poly.length * (station - s0) / (s1 - s0);
   const ideal = sampleLane(candidate.pieces);
   const guide = ideal.stations.map(station => {
     const at = drawn.from + length * station / ideal.length;
-    return at < start || at > end ? pointAt(read.line, at) : pointAt(link.poly, laneStation(at));
+    const span = drawnSpans.find(part => at >= part.s0 && at <= part.s1);
+    return span ? pointAt(span.link.poly, span.link.poly.length * (at - span.s0) / (span.s1 - span.s0)) : pointAt(read.line, at);
   });
   if (guide.some((point, i) => !matches(point, ideal.points[i]))) return "The fitted lane diverges from the route.";
-  const laneSpeed = link.bends
-    ? Math.min(...link.bends.slice(Math.max(0, Math.floor((laneStation(start) - FIT_TOLERANCE) / BIN_METERS)), Math.ceil((laneStation(end) + FIT_TOLERANCE) / BIN_METERS)))
-    : link.speed;
-  const speed = Math.min(laneSpeed, ...transitions.map(connector => connector.speed));
+  const laneSpeeds = drawnSpans.map(({ link }) => link.bends ? Math.min(...link.bends) : link.speed);
+  const crossingSpeeds = drawnSpans.slice(1).map((span, index) => {
+    const previous = drawnSpans[index].link;
+    return compiled.links[previous.succ.find(id => compiled.links[id]?.succ.includes(span.link.id))!].speed;
+  });
+  const speed = Math.min(...laneSpeeds, ...crossingSpeeds, ...transitions.map(connector => connector.speed));
   if (!Number.isFinite(speed) || speed <= 0 || (requireCruise && speed < pair.spec.speed - 1e-6)) return "The compiled lane does not hold class cruise speed.";
   return { gesture, guide, price: answer.price, length, speed };
 }

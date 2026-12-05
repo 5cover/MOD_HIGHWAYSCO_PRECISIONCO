@@ -41,6 +41,6 @@ HNCO_RENDERER_DIR=/path/to/unpacked/dist/renderer \
 
 The runner checks the pinned assets, builds the mod, and runs the Sandbox and Campaign fixtures in isolated browser contexts. It does not download Chromium, include game assets, or use your game profile. Set `CHROMIUM_NO_SANDBOX=1` only if running in an isolated environment that does not support Chromium's sandbox.
 
-Search yields between candidate evaluations so cancellation and camera input do not have to wait for the full search. The pinned adapter uses native Connect snaps, evaluates a detached draw, and verifies that each end either merges or gains one directed continuation without changing the existing approaches or adding a crossing junction. Build rechecks the proposal against the current map and uses the game's native transaction. The mod does not write the authoring graph directly or patch the native road tools.
+Search yields between candidate evaluations so cancellation and camera input do not have to wait for the full search. The pinned adapter uses native Connect snaps and evaluates a detached draw. Paths can cross existing roads and railways where the native editor permits it. Build rechecks the proposal against the current map and uses the game's native transaction. The mod does not write the authoring graph directly or patch the native road tools.
 
 See the [maintenance handoff](docs/maintenance.md) for implementation decisions, debugging, and what the tests prove. The [feasibility assessment](docs/feasibility.md) records the original scope and native API findings.
