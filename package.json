@@ -9,10 +9,12 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test \"src/**/*.test.ts\"",
+    "test:renderer": "npm run build && node --test tests/renderer/renderer.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "esbuild": "0.25.12",
+    "puppeteer-core": "^26.0.0",
     "typescript": "5.9.3"
   }
 }
