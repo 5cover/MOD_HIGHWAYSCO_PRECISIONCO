@@ -132,11 +132,13 @@ Outside campaign, an edit quote is the rounded difference of candidate and curre
 
 The comparison above separates distribution differences from algorithm changes. The developer confirmed plans for official modding in the full release; the community replacement archives are unofficial and do not establish that the eventual official API will be compatible. Use `0.48.1-modding` as the **experimental mod baseline**, `0.48.1-dev` as the readable engine reference, and `0.50.5` as the official demo comparison. No unmodified 0.48.1 Steam archive was supplied, and equal release and scoring markers do not identify a common archive or prove which variant came first. The removed `0.48.1-driving` copy previously matched `0.48.1-modding` byte for byte; this did not rule out a separately installed mod. [M1, R1, T1]
 
-| Supplied community archive | Size (bytes) | SHA-256 | Verified difference |
-| --- | ---: | --- | --- |
-| `0.48.1-modding` | 44,679,907 | `aae9b041519569f069355ad13e78d06bc69365f9210d4ca9ab688754807271cd` | v1 mod loader, `api.internals`, desktop source inspection bridge, and built-in AI Mod Studio. This is the exact archive assessed for Path. |
-| `0.48.1-mod-ai` | 44,679,361 | `3ee0b28055a9d6de1380e736f0f5d3afedc5cdd4679718fa43e5cec8c41a9ad0` | Same desktop main and preload, same embedded AI Studio and internal mod handles. The renderer uses a simpler AI runtime inspection and result serializer; it is not the first variant with the AI editor. |
-| `0.48.1-modding-old` | 44,552,388 | `40ad390f66812a50f55fa2f8f84e4026682e0cf82d3b49cf24ed88e23774f47d` | Mod loading and pointer registration exist, but no AI Studio, desktop source inspection, or explicit `api.internals` was found. The legacy global still exposes a runtime reference. Different renderer/runtime, main, and preload. Consistent with a less-equipped revision; exact chronology is unverified. |
+| Supplied community archive | Discord post (23 Nov 2026) | Size (bytes) | SHA-256 | Verified difference |
+| --- | --- | ---: | --- | --- |
+| `0.48.1-modding-old` | 11:55 | 44,552,388 | `40ad390f66812a50f55fa2f8f84e4026682e0cf82d3b49cf24ed88e23774f47d` | Mod loading and pointer registration exist, but no AI Studio, desktop source inspection, or explicit `api.internals` was found. The legacy global still exposes a runtime reference. Different renderer/runtime, main, and preload. |
+| `0.48.1-mod-ai` | 12:58 | 44,679,361 | `3ee0b28055a9d6de1380e736f0f5d3afedc5cdd4679718fa43e5cec8c41a9ad0` | Earliest posted of the supplied variants with AI Mod Studio. Same desktop main and preload and internal mod handles as the baseline, but a simpler AI runtime inspector and result serializer. |
+| `0.48.1-modding` | 15:14 | 44,679,907 | `aae9b041519569f069355ad13e78d06bc69365f9210d4ca9ab688754807271cd` | v1 mod loader, `api.internals`, desktop source inspection bridge, and built-in AI Mod Studio with richer runtime inspection. This is the exact archive assessed for Path. |
+
+The three re-downloaded attachments matched the respective local archives byte for byte. The user transcribed the Discord message times into the attachment filenames; these establish posting order, not compile times or time zone.
 
 ### Ranked scores and Workshop sharing
 
