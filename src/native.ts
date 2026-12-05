@@ -226,7 +226,8 @@ function inspectGesture(engine: Engine, pair: Pair, candidate: Candidate, minimu
   const compiled = engine.releaseCompile(map);
   const spans = laneSpans(compiled);
   const drawnSpans = spans.filter(span => span.host === drawn.stroke && span.s1 > drawn.from + FIT_TOLERANCE && span.s0 < drawn.to - FIT_TOLERANCE);
-  if (drawnSpans.length !== 1 || compiled.crossings.length !== engine.rt.crossings.length) return "The draft would add a junction or change other connections.";
+  if (drawnSpans.length !== 1) return "The game split the proposed lane into multiple sections, or did not compile it.";
+  if (compiled.crossings.length !== engine.rt.crossings.length) return "The draft changes the number of road crossings.";
   const lane = drawnSpans[0];
   if (lane.link.dir !== 1 || lane.off !== 0) return "The fitted lane has the wrong direction or offset.";
 
