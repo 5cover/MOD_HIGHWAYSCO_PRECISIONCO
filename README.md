@@ -33,12 +33,16 @@ npm test
 npm run typecheck
 ```
 
-Run the integration tests with an existing Chromium or Chromium headless-shell binary, `xz` on PATH, and the pinned archive's unpacked `dist/renderer` directory:
+Run the integration tests with an existing Chromium or Chromium headless-shell binary, `xz` on PATH, and the pinned archive's unpacked `dist/renderer` directory. Copy `.env.example` to `.env` and set the local paths once:
 
 ```sh
-HNCO_RENDERER_DIR=/path/to/unpacked/dist/renderer \
-  CHROMIUM_BIN=/path/to/chromium \
-  npm run test:renderer
+cp .env.example .env
+```
+
+`.env` is ignored by Git. Shell environment variables still take precedence, so one-off overrides remain possible.
+
+```sh
+npm run test:renderer
 ```
 
 The runner checks the pinned assets, builds the mod, and runs the Sandbox and Campaign fixtures in isolated browser contexts. It does not download Chromium, include game assets, or use your game profile. Set `CHROMIUM_NO_SANDBOX=1` only if running in an isolated environment that does not support Chromium's sandbox.

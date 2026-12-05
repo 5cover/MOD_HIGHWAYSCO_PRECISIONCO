@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test \"src/**/*.test.ts\"",
-    "test:renderer": "npm run build && node --test tests/renderer/renderer.test.mjs",
+    "test:renderer": "npm run build && node --env-file-if-exists=.env --test tests/renderer/renderer.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
