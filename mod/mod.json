@@ -2,7 +2,7 @@
   "id": "precision-and-co",
   "name": "Precision & Co.",
   "version": "0.1.0",
-  "description": "Path searches for a faster ground-level connection between two open one-way lane ends in Sandbox.",
+  "description": "Path searches for a faster ground-level connection between two open one-way lane ends using the selected road type.",
   "apiVersion": 1,
   "entry": "index.js",
   "styles": "styles.css",

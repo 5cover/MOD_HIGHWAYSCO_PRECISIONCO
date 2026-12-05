@@ -1,6 +1,6 @@
 # Precision & Co.
 
-Precision & Co. adds **Path**, an experimental road connection tool for the unofficial **0.48.1-modding** archive posted on 23 November 2026 at 15:14. It runs in Sandbox only. The stock game, the 0.50.5 demo, and other 0.48.1 archives are not supported. Automatic elevation is not included.
+Precision & Co. adds **Path**, an experimental road connection tool for the unofficial **0.48.1-modding** archive posted on 23 November 2026 at 15:14. Path works in Sandbox, Campaign, and the other road-building screens. The stock game, the 0.50.5 demo, and other 0.48.1 archives are not supported. Automatic elevation is not included.
 
 ## Install
 
@@ -15,12 +15,12 @@ In the pinned game, open **Mods > Install from Folder...** and choose `dist/MOD_
 
 ## Use Path
 
-1. In Sandbox, select a ground-level, one-lane one-way road. Both host lanes must match its road class and have an open end and an uninterrupted, flat, centered lane.
+1. Select the ground-level, one-lane one-way road type you want to build. Each host must have an open end and an uninterrupted, flat, centered one-way lane, but the road classes can differ. Path optimizes for the selected type, not either host type.
 2. Click **Path** in the mod toolbar or press **P**. Click the end that traffic leaves, then the end it enters on a different road. The shortcut is rebindable in Mods settings.
 3. Choose native minimum radius, class cruise speed, or a custom radius. Set the maximum connection length (up to 1,000 m) and click **Search**.
-4. Review the guide, native construction cost, and compiled lane speed cap. The free-flow estimate includes a 90 m approach; it is not a prediction of traffic. Click **Build** to add the connection, or cancel with **Cancel**, **Esc**, or right-click. One native **Undo** removes the build.
+4. Review the guide, native construction cost, and minimum compiled speed cap along the new lane and its transitions. The free-flow estimate models the selected road type and includes a 90 m approach; it is not a prediction of traffic. Click **Build** to add the connection, or cancel with **Cancel**, **Esc**, or right-click. One native **Undo** removes the build.
 
-Path checks a shortlist from a finite geometric search. A failed search does not mean no possible route exists. Class cruise mode uses a radius margin for search and separately checks the actual compiled lane's speed cap before offering Build. The guide is a mod overlay, not the native road ghost.
+Path checks a shortlist from a finite geometric search. A failed search does not mean no possible route exists. Class cruise mode checks the compiled lane and its transitions, so a connection to a slower road can be buildable without meeting that mode. In Campaign, the native editor still controls available roads, build phases, boundaries, and costs. The guide is a mod overlay, not the native road ghost.
 
 ## Development
 
@@ -29,6 +29,6 @@ npm test
 npm run typecheck
 ```
 
-The portable solver comes from `hnc-re` at `f7010b8`. Search yields between candidate evaluations so cancellation and camera input do not have to wait for the full search. The pinned adapter uses native Connect snaps, evaluates a detached draw, and verifies that the two host lanes merge without adding junctions or changing the existing approaches. Build rechecks the proposal against the current map and uses the game's native transaction. The mod does not write the authoring graph directly or patch the native road tools.
+The portable solver comes from `hnc-re` at `f7010b8`. Search yields between candidate evaluations so cancellation and camera input do not have to wait for the full search. The pinned adapter uses native Connect snaps, evaluates a detached draw, and verifies that each end either merges or gains one directed continuation without changing the existing approaches or adding a crossing junction. Build rechecks the proposal against the current map and uses the game's native transaction. The mod does not write the authoring graph directly or patch the native road tools.
 
 See the [feasibility assessment](docs/feasibility.md#implementation-handoff-for-the-pinned-prototype) for the scope and native API findings.

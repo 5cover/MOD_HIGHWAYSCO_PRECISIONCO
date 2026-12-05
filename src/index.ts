@@ -39,6 +39,7 @@ const ID = "path";
 const PICK = "Select a ground-level, one-lane one-way road, then click the end traffic leaves.";
 const ASSETS = ["App-BmOPtlLX.js", "runtime-BHyCMfYu.js"];
 const ROAD_CONTROLS = ["roadId", "roadPick", "roadTrees", "roadMedian", "height", "snap", "drawMode", "laneMode"];
+const GAME_SCREENS = new Set(["sandbox", "campaign", "editor", "bench", "proof"]);
 
 export default function activate(api: ModApi) {
   const pinned = ASSETS.every(asset => performance.getEntriesByName(new URL("assets/" + asset, document.baseURI).href, "resource").length > 0);
@@ -94,7 +95,7 @@ export default function activate(api: ModApi) {
   const activeKey = api.mod.id + ":" + ID;
   const ownsPointer = (engine: Engine | null) => engine?.modActivePointerTool?.key === activeKey;
   const liveEngine = () => api.internals?.getEngine() as Engine | null;
-  const sandbox = (state: StoreState) => state.screen === "sandbox" && !state.pause && !state.modsOpen && !state.confirmAsk;
+  const canUsePath = (state: StoreState, engine: Engine | null) => !!engine && GAME_SCREENS.has(state.screen) && !state.pause && !state.modsOpen && !state.confirmAsk && !state.workOrder && !state.demoEnd && (!engine.campaign || engine.campaign.allowsTool("road"));
 
   function update() {
     const view = session?.view;
@@ -108,7 +109,7 @@ export default function activate(api: ModApi) {
     buildButton.disabled = building || !view;
     summary.hidden = !view;
     summary.textContent = view
-      ? `${api.format.number(view.native.length, 1)} m  |  Cost: ${api.format.number(view.native.price)}\nLane speed cap: ${api.format.speedMps(view.native.speed)}\nFree-flow estimate: ${api.format.number(view.route.metrics.corridorSeconds, 1)} s (includes 90 m approach)`
+      ? `${api.format.number(view.native.length, 1)} m  |  Cost: ${api.format.number(view.native.price)}\nConnection speed cap: ${api.format.speedMps(view.native.speed)}\nFree-flow estimate: ${api.format.number(view.route.metrics.corridorSeconds, 1)} s (includes 90 m approach)`
       : "";
   }
 
@@ -140,7 +141,7 @@ export default function activate(api: ModApi) {
       if (session) close();
       return;
     }
-    if (!engine || !sandbox(api.store.getState()) || engine.campaign) {
+    if (!engine || !canUsePath(api.store.getState(), engine)) {
       close();
       return;
     }
@@ -167,7 +168,7 @@ export default function activate(api: ModApi) {
     if (current.pair || event.type === "up") return true;
     const { engine, start } = current;
     const spec = start?.spec ?? selectedSpec(engine);
-    const target = spec && snapEnd(engine, event.x, event.y, start ? "end" : "start", spec);
+    const target = spec && snapEnd(engine, event.x, event.y, start ? "end" : "start");
     current.hover = target && target.join.onto !== start?.endpoint.join.onto ? target : undefined;
     if (event.type !== "down") return true;
     if (start && !isCurrent(engine, start.revision, start.spec)) {
@@ -176,7 +177,7 @@ export default function activate(api: ModApi) {
     }
     if (!spec || !current.hover) {
       current.message = spec
-        ? start ? "Click the open entrance of a different matching lane." : "Click the open exit of a matching one-way lane."
+        ? start ? "Click the open entrance of a different one-way lane." : "Click the open exit of a one-way lane."
         : PICK;
     } else if (start) {
       current.pair = { start: start.endpoint, end: current.hover, revision: start.revision, spec: start.spec };
@@ -187,7 +188,7 @@ export default function activate(api: ModApi) {
     } else {
       current.start = { endpoint: current.hover, spec, revision: revision(engine) };
       current.hover = undefined;
-      current.message = "Click the end traffic enters on a different one-way lane of the same class.";
+      current.message = "Click the end traffic enters on a different one-way lane.";
     }
     update();
     return true;
@@ -321,7 +322,7 @@ export default function activate(api: ModApi) {
     label: "Path shortcut",
     defaultKey: "KeyP",
     handler(event) {
-      if (event.repeat || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || !sandbox(api.store.getState())) return;
+      if (event.repeat || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || !canUsePath(api.store.getState(), liveEngine())) return;
       if (ownsPointer(liveEngine())) close();
       else {
         api.ui.setActivePointerTool(ID);
@@ -353,7 +354,7 @@ export default function activate(api: ModApi) {
   });
   api.store.subscribe((state, previous) => {
     if (!session || building) return;
-    if (!sandbox(state) || state.tool !== previous.tool || state.roadVerb !== previous.roadVerb) close();
+    if (!canUsePath(state, session.engine) || state.tool !== previous.tool || state.roadVerb !== previous.roadVerb) close();
     else if (ROAD_CONTROLS.some(key => state[key] !== previous[key])) reset(session, PICK);
   });
 
