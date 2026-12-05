@@ -13,6 +13,8 @@ npm run build
 
 In the pinned game, open **Mods > Install from Folder...** and choose `dist/MOD_HIGHWAYSCO_PRECISIONCO`. When building from WSL, run `wslpath -w "$PWD/dist/MOD_HIGHWAYSCO_PRECISIONCO"` to get the Windows path. To update the mod, build and import that folder again. **Reload** reactivates the installed snapshot; it does not read the folder again.
 
+If activation fails, the error names the failed check. Missing renderer timing entries do not by themselves mean the executable is wrong. See [startup troubleshooting](docs/maintenance.md#identify-the-host-and-diagnose-startup).
+
 ## Use Path
 
 1. Select the ground-level, one-lane one-way road type you want to build. Each host must have an open end and an uninterrupted, flat, centered one-way lane, but the road classes can differ. Path optimizes for the selected type, not either host type.
@@ -41,4 +43,4 @@ The runner checks the pinned assets, builds the mod, and runs the Sandbox and Ca
 
 The portable solver comes from `hnc-re` at `f7010b8`. Search yields between candidate evaluations so cancellation and camera input do not have to wait for the full search. The pinned adapter uses native Connect snaps, evaluates a detached draw, and verifies that each end either merges or gains one directed continuation without changing the existing approaches or adding a crossing junction. Build rechecks the proposal against the current map and uses the game's native transaction. The mod does not write the authoring graph directly or patch the native road tools.
 
-See the [feasibility assessment](docs/feasibility.md#implementation-handoff-for-the-pinned-prototype) for the scope and native API findings.
+See the [maintenance handoff](docs/maintenance.md) for implementation decisions, debugging, and what the tests prove. The [feasibility assessment](docs/feasibility.md) records the original scope and native API findings.

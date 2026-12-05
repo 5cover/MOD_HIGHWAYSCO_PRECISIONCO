@@ -1,5 +1,7 @@
 # Highways & Co. QoL mod: feasibility assessment
 
+This assessment preserves the pre-implementation recommendations and source evidence. For the implemented Path prototype, start with the [maintenance handoff](maintenance.md): Sandbox and same-class roads were useful initial fixtures, but neither is a current restriction.
+
 ## Executive conclusion
 
 **Do not implement either feature against the supplied 0.50.5 demo. A reduced Path prototype is a viable experiment if the unofficial `0.48.1-modding` archive is the deliberate target. Defer automatic elevation.** The renderer and desktop bridge in the supplied demo do not carry the v1 mod loader or registration surface. The supplied modified 0.48.1 archive does, but its documented API can edit the authoring graph, not submit a native construction candidate. Those are two separate limitations. An API version in the documentation is not evidence that a specific distribution ships that API or that the game developer supports it.
@@ -170,7 +172,9 @@ The demo's Workshop path uploads a preview image **and** an encoded layout. Its 
 
 ### Implementation handoff for the pinned prototype
 
-Start here, not from the exhaustive specification or the old input names in the assessment plan. The exact host is [`0.48.1-modding`](../../highways-and-co/0.48.1-modding/README.md), the 15:14 Discord archive. The other 0.48.1 variants report the same game version, so version strings alone are not a guard. The user has already verified the Mods browser and local install on Windows; a stock 0.48.1 archive is not needed to begin. Build the bundle in WSL and re-import it on Windows after each change. The initial prototype was verified in Sandbox; the [implementation and installation instructions](../README.md) describe the current screen and road-class support.
+The steps below are the original probe sequence. The repeatable tests and present-day debugging workflow are in the [maintenance handoff](maintenance.md#reproduce-the-evidence).
+
+The exact host is [`0.48.1-modding`](../../highways-and-co/0.48.1-modding/README.md), the 15:14 Discord archive. The other 0.48.1 variants report the same game version, so version strings alone are not a guard. The user has already verified the Mods browser and local install on Windows; a stock 0.48.1 archive is not needed. Build the bundle in WSL and re-import it on Windows after each change. The initial prototype was verified in Sandbox; the [implementation and installation instructions](../README.md) describe the current screen and road-class support.
 
 1. **Verify native construction before porting the solver.** Load a minimal v1 bundle and get the engine through `api.internals`. Use a fixed test case on a flat map: two compatible directed open lane ends, one centered one-way lane of the same class, and one curved candidate with oriented controls. Compare with Connect to verify the attachment, not just the coordinates. Check that evaluation and Cancel do not change the live graph, current construction cost, or edit history; check that a refusal cannot be built; then confirm one native Build and one Undo. Also test invalidation if the map or settings change between evaluation and Build.
 2. **Probe the exact bundle, not newer aliases.** In the pinned, decompressed `runtime-BHyCMfYu.js`, start at `tryEdit` (character offset 5049078), `settle` (5050818), `releaseCompile` (5051195) and `commitEdit` (5053368). In static inspection, `tryEdit(gesture, "release")` can compile the draft without installing its map; `"aim"` instead updates the engine's active aim cache. A provisional answer can carry an earlier verdict and must be settled. Settlement can update transient cache state; it is not pure. `commitEdit` can reuse a matching cached aim, and `answerAt()` checks only network version and campaign phase. Treat the release path as the first live probe, not as a verified API contract. Record the gesture and attachment shape that actually works before generalizing the adapter. Use the dev source for explanation; see R1 and G3 for the exact archive locations and decoding format. Scratch probes are not required inputs.
@@ -216,7 +220,7 @@ Those are proposed capabilities, not claimed method names. If an acceptable mod-
 
 ## Technical references
 
-Paths below are relative to the indicated input root unless absolute. Bundle offsets are searchable character offsets, not API names. All sources were read in place; temporary decompression and probes used `/tmp`. No archives or supplied source code were changed and no mod implementation was started. The Windows loader check was reported by the user; the source probes did not run the live construction workflow.
+Paths below are relative to the indicated input root unless absolute. Bundle offsets are searchable character offsets, not API names. During the original assessment, sources were read in place and temporary decompression and probes used `/tmp`. The user reported the Windows loader check. The later renderer tests in this repository exercise the live construction workflow without modifying the supplied archives.
 
 | Ref | Build and source anchors | Evidence covered |
 | --- | --- | --- |
