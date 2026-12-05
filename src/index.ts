@@ -9,7 +9,6 @@ type Point = { x: number; y: number; z: number };
 type PointerEvent = Point & { type: "down" | "move" | "up" | "right" };
 type Overlay = { ctx: CanvasRenderingContext2D; worldToScreen(x: number, y: number, z?: number): { x: number; y: number; depth: number } };
 type ModApi = {
-  env: { apiVersion: number; gameVersion: string };
   internals?: { getEngine(): unknown };
   mod: { id: string; warn(...items: unknown[]): void };
   events: { on(event: string, handler: () => void): void };
@@ -37,21 +36,12 @@ type Session = {
 
 const ID = "path";
 const PICK = "Select a ground-level, one-lane one-way road, then click the end traffic leaves.";
-const ASSETS = ["App-BmOPtlLX.js", "runtime-BHyCMfYu.js"];
 const ROAD_CONTROLS = ["roadId", "roadPick", "roadTrees", "roadMedian", "height", "snap", "drawMode", "laneMode"];
 const GAME_SCREENS = new Set(["sandbox", "campaign", "editor", "bench", "proof"]);
 
 export default function activate(api: ModApi) {
   function reject(reason: string): never {
-    throw new Error(`Precision & Co. could not activate: ${reason} Requires the pinned 0.48.1-modding archive from 23 Nov 2026, 15:14.`);
-  }
-  if (api.env.apiVersion !== 1 || api.env.gameVersion !== "0.48.1") {
-    reject(`Expected mod API version 1 and game version 0.48.1; the host reported mod API version ${api.env.apiVersion} and game version ${api.env.gameVersion}.`);
-  }
-  const missingAssets = ASSETS.map(asset => new URL("assets/" + asset, document.baseURI).href)
-    .filter(url => !performance.getEntriesByName(url, "resource").length);
-  if (missingAssets.length) {
-    reject(`No renderer resource timing entry for: ${missingAssets.join(", ")}. This check uses the renderer's timing log, not the game executable.`);
+    throw new Error(`Precision & Co. could not activate: ${reason}`);
   }
   if (typeof api.internals?.getEngine !== "function") {
     reject("The mod API does not expose internals.getEngine().");

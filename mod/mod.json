@@ -6,8 +6,6 @@
   "apiVersion": 1,
   "entry": "index.js",
   "styles": "styles.css",
-  "minGameVersion": "0.48.1",
-  "maxGameVersion": "0.48.1",
   "permissions": ["events", "input", "overlay", "store", "ui", "world"],
   "settings": [
     {

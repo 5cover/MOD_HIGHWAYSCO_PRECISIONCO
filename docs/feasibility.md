@@ -142,7 +142,7 @@ The comparison above separates distribution differences from algorithm changes. 
 | `0.48.1-mod-ai` | 12:58 | 44,679,361 | `3ee0b28055a9d6de1380e736f0f5d3afedc5cdd4679718fa43e5cec8c41a9ad0` | Earliest posted of the supplied variants with AI Mod Studio. Same desktop main and preload and internal mod handles as the baseline, but a simpler AI runtime inspector and result serializer. |
 | `0.48.1-modding` | 15:14 | 44,679,907 | `aae9b041519569f069355ad13e78d06bc69365f9210d4ca9ab688754807271cd` | v1 mod loader, `api.internals`, desktop source inspection bridge, and built-in AI Mod Studio with richer runtime inspection. This is the exact archive assessed for Path. |
 
-The three re-downloaded attachments matched the respective local archives byte for byte. The user transcribed the Discord message times into the attachment filenames; these establish posting order, not compile times or time zone.
+The archive names in this table are local workspace labels, not official build identifiers. The three re-downloaded attachments matched the respective local archives byte for byte. The user transcribed the Discord message times into the attachment filenames; these establish posting order, not compile times or time zone.
 
 ### Ranked scores and Workshop sharing
 

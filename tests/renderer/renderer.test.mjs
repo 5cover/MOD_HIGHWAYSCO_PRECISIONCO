@@ -33,7 +33,7 @@ function readPack(root) {
   ]) {
     const content = asset(root, files, path);
     if (!content || createHash("sha256").update(content).digest("hex") !== digest) {
-      throw new Error(`Unexpected ${path}; set HNCO_RENDERER_DIR to the pinned 0.48.1-modding renderer directory.`);
+      throw new Error(`Unexpected ${path}; use the renderer from the test archive described in docs/maintenance.md.`);
     }
     files.set(path, content);
   }

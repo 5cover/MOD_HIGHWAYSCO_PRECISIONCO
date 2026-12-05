@@ -23,6 +23,7 @@ export async function sandbox(record) {
   draw(-100, 0, 0, 0);
   draw(80, 80, 80, 180);
   engine.setRoad('street-1-one');
+  performance.clearResourceTimings();
   await testRuntime.installRecord(record);
   check(testRuntime.active.has(record.id), 'mod activation failed: ' + testRuntime.errors.get(record.id));
   const host = document.createElement('div');

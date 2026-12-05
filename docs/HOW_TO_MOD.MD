@@ -59,7 +59,7 @@ Mods can be distributed and loaded in two ways:
    - Click **Install from Folder...** in the **Mods** modal and point to your local mod directory containing `mod.json` and your script/assets.
    - Use **Reload** in the **Mods** modal after editing files on disk to cleanly run cleanup/disposers and re-execute `entry`.
 
-**Pinned Precision & Co. host exception:** In the unofficial 15:14 `0.48.1-modding` archive, **Reload** re-executes the installed snapshot and does not reread the folder. To pick up edits, rebuild and use **Install from Folder...** again with the same manifest ID. See [startup troubleshooting](maintenance.md#identify-the-host-and-diagnose-startup).
+**Precision & Co. test build exception:** In the tested community modding build, **Reload** re-executes the installed snapshot and does not reread the folder. To pick up edits, rebuild and use **Install from Folder...** again with the same manifest ID. See [startup troubleshooting](maintenance.md#identify-the-host-and-diagnose-startup).
 
 ### Folder Layout & Bundled Text Assets
 
