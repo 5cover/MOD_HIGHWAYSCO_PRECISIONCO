@@ -111,6 +111,12 @@ export async function sandbox(record) {
   check(engine.commitEdit({ kind: 'draw', cls: 'street', sections: [{ fwd: 1, back: 0 }], start: { ...stubAnchor.anchor.join, dir: 0 }, points: [{ x: 40, y: stubAnchor.y, z: 0, dir: 0 }] }), 'fixture stub refused');
   await connect('attached stub', port(40, stubAnchor.y, 'out'), port(80, 80, 'in', 1));
   engine.clearAll();
+  draw(-100, 0, 0, 0, 'avenue', 2, 2);
+  draw(80, 80, 80, 180);
+  const joined = port(0, 0, 'out', 1);
+  check(engine.commitEdit({ kind: 'draw', cls: 'street', sections: [{ fwd: 1, back: 0 }], start: { ...joined.anchor.join, dir: 0 }, points: [{ x: 40, y: joined.y, z: 0, dir: 0 }] }), 'joined approach refused');
+  await connect('merge approach with existing join', port(40, joined.y, 'out'), port(80, 80, 'in'));
+  engine.clearAll();
   draw(-100, 0, 0, 0, 'street', 1, 1);
   await connect('two-way street return', port(0, 0, 'out'), port(0, 0, 'in'));
   engine.clearAll();

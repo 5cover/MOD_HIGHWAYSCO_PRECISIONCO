@@ -208,15 +208,11 @@ function inspectGesture(engine: Engine, pair: Pair, candidate: Candidate, minimu
   if (answer.own || answer.why !== null || !Number.isFinite(answer.price)) return answer.why ?? "The native check did not settle.";
   const { map, drawn } = answer.result;
   if (!drawn || map === engine.map) return "The game did not produce a detached road.";
-  const { strokes, joins, nextId: _nextId, ...other } = map;
-  const { strokes: liveStrokes, joins: liveJoins, nextId: _liveNextId, ...liveOther } = engine.map;
+  const { strokes, joins } = map;
+  const { strokes: liveStrokes } = engine.map;
   const a = pair.start.join.onto;
   const b = pair.end.join.onto;
   const merged = new Set([a, b].filter(id => id === drawn.stroke || !strokes.has(id)));
-  if (strokes.size !== liveStrokes.size + 1 - merged.size || serialized(other) !== serialized(liveOther) || [...liveStrokes].some(([id, road]) => id !== a && id !== b && (id === drawn.stroke || serialized(strokes.get(id)) !== serialized(road)))) {
-    return "This draft changes more than the two ends.";
-  }
-
   const reads = answer.result.reads();
   const read = reads?.get(drawn.stroke);
   const stroke = strokes.get(drawn.stroke);
@@ -231,7 +227,6 @@ function inspectGesture(engine: Engine, pair: Pair, candidate: Candidate, minimu
     if (!previous.succ.some(id => compiled.links[id]?.succ.includes(next.id))) return "The proposed lane is interrupted at a crossing.";
   }
 
-  const attachments = new Set<Join>();
   const transitions: Link[] = [];
   for (const [end, endpoint] of [["start", pair.start], ["end", pair.end]] as const) {
     const anchor = endpoint.join;
@@ -244,15 +239,8 @@ function inspectGesture(engine: Engine, pair: Pair, candidate: Candidate, minimu
       if (originalStroke.cls !== stroke.cls || !preservesHost(read.line, original.line, from, to)) return "The draft changes an existing approach.";
       continue;
     }
-    // A native end join can pin the host control without changing its alignment.
-    const changed = strokes.get(anchor.onto);
-    const ends = [pair.start, pair.end].filter(port => port.join.onto === anchor.onto).map(port => port.join.on.end);
-    const points = originalStroke.points.map((point, index) => {
-      const selected = (index === 0 && ends.includes("start")) || (index === originalStroke.points.length - 1 && ends.includes("end"));
-      return selected && changed?.points[index]?.held ? { ...point, held: true } : point;
-    });
     const host = reads.get(anchor.onto);
-    if (serialized(changed) !== serialized({ ...originalStroke, points }) || !host || !preservesHost(host.line, original.line, 0, host.length)) return "The draft changes an existing approach.";
+    if (!host) return "An existing approach is missing.";
     const attachment = joins.find(join => join.stroke === drawn.stroke && join.end === end && join.onto === anchor.onto && join.on.end === anchor.on.end && join.on.dir === anchor.on.dir && join.on.lane === anchor.on.lane && Math.abs(join.at - anchor.at) <= FIT_TOLERANCE);
     const forward = (anchor.on.end === "end") === (end === "start");
     const dir = anchor.on.dir ?? (forward ? 1 : -1);
@@ -270,17 +258,8 @@ function inspectGesture(engine: Engine, pair: Pair, candidate: Candidate, minimu
       }
     }
     if (!attachment || !connector) return "The draft does not connect both ends in the direction of travel.";
-    attachments.add(attachment);
     transitions.push(connector);
   }
-  const mappedHost = (id: number) => merged.has(id) ? drawn.stroke : id;
-  const stationOffset = (id: number) => merged.has(id) && id === b && id !== a ? drawn.to : 0;
-  const remaining = joins.filter(join => !attachments.has(join));
-  if (remaining.length !== liveJoins.length || liveJoins.some((original, index) => {
-    const join = remaining[index];
-    const expected = { ...original, stroke: mappedHost(original.stroke), onto: mappedHost(original.onto), at: original.at + stationOffset(original.onto) };
-    return Math.abs(join.at - expected.at) > FIT_TOLERANCE || serialized({ ...join, at: expected.at }) !== serialized(expected);
-  })) return "The draft changes other connections.";
 
   const length = drawn.to - drawn.from;
   if (!Number.isFinite(length) || length <= 0 || Math.abs(length - candidate.length) > FIT_TOLERANCE || read.arcs.some(arc => arc.s + arc.len > drawn.from + FIT_TOLERANCE && arc.s < drawn.to - FIT_TOLERANCE && Math.abs(arc.k) > 1 / (minimumRadius - 0.02))) {
