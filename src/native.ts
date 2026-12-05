@@ -104,11 +104,25 @@ const ROAD_CLASSES = ["street", "avenue", "highway"];
 export const NATIVE_MIN_RADIUS = 4;
 export const MAX_LENGTH = 1000;
 
-export function pinnedEngine(value: unknown): Engine | null {
-  if (!value || typeof value !== "object") return null;
+export function engineMismatch(value: unknown): string | undefined {
+  if (!value || typeof value !== "object") {
+    return `internals.getEngine() returned ${value === null ? "null" : "a value of type " + typeof value}, not an engine object.`;
+  }
   const engine = value as Engine;
-  const methods = [engine.drawZ, engine.answerAt, engine.whyNotPick, engine.groundShot, engine.cancelActiveTool, engine.tryEdit, engine.settle, engine.releaseCompile, engine.commitEdit, engine.connectTool?.spec, engine.connectTool?.snapped, engine.connectTool?.endsAt];
-  return methods.every(method => typeof method === "function") && engine.map?.strokes instanceof Map && engine.reads instanceof Map && typeof engine.pending?.any === "boolean" && "modActivePointerTool" in engine && "aimed" in engine && Number.isFinite(engine.netAge) ? engine : null;
+  const problems = [];
+  for (const method of ["drawZ", "answerAt", "whyNotPick", "groundShot", "cancelActiveTool", "tryEdit", "settle", "releaseCompile", "commitEdit"] as const) {
+    if (typeof engine[method] !== "function") problems.push(`engine.${method} is not a function`);
+  }
+  for (const method of ["spec", "snapped", "endsAt"] as const) {
+    if (typeof engine.connectTool?.[method] !== "function") problems.push(`engine.connectTool.${method} is not a function`);
+  }
+  if (!(engine.map?.strokes instanceof Map)) problems.push("engine.map.strokes is not a Map");
+  if (!(engine.reads instanceof Map)) problems.push("engine.reads is not a Map");
+  if (typeof engine.pending?.any !== "boolean") problems.push("engine.pending.any is not a boolean");
+  if (!("modActivePointerTool" in engine)) problems.push("engine.modActivePointerTool is missing");
+  if (!("aimed" in engine)) problems.push("engine.aimed is missing");
+  if (!Number.isFinite(engine.netAge)) problems.push("engine.netAge is not a finite number");
+  if (problems.length) return `Native engine checks failed: ${problems.join("; ")}.`;
 }
 
 function serialized(value: unknown): string {

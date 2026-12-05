@@ -1,4 +1,4 @@
-import { build, evaluate, isCurrent, MAX_LENGTH, NATIVE_MIN_RADIUS, pinnedEngine, revision, selectedSpec, snapEnd } from "./native.ts";
+import { build, engineMismatch, evaluate, isCurrent, MAX_LENGTH, NATIVE_MIN_RADIUS, revision, selectedSpec, snapEnd } from "./native.ts";
 import type { Accepted, Endpoint, Engine, Pair } from "./native.ts";
 import { findRoute } from "./solver/route.ts";
 import type { Candidate } from "./solver/route.ts";
@@ -42,10 +42,22 @@ const ROAD_CONTROLS = ["roadId", "roadPick", "roadTrees", "roadMedian", "height"
 const GAME_SCREENS = new Set(["sandbox", "campaign", "editor", "bench", "proof"]);
 
 export default function activate(api: ModApi) {
-  const pinned = ASSETS.every(asset => performance.getEntriesByName(new URL("assets/" + asset, document.baseURI).href, "resource").length > 0);
-  if (!pinned || api.env.apiVersion !== 1 || api.env.gameVersion !== "0.48.1" || !pinnedEngine(api.internals?.getEngine())) {
-    throw new Error("Precision & Co. requires the pinned 0.48.1-modding archive from 23 Nov 2026, 15:14.");
+  function reject(reason: string): never {
+    throw new Error(`Precision & Co. could not activate: ${reason} Requires the pinned 0.48.1-modding archive from 23 Nov 2026, 15:14.`);
   }
+  if (api.env.apiVersion !== 1 || api.env.gameVersion !== "0.48.1") {
+    reject(`Expected mod API version 1 and game version 0.48.1; the host reported mod API version ${api.env.apiVersion} and game version ${api.env.gameVersion}.`);
+  }
+  const missingAssets = ASSETS.map(asset => new URL("assets/" + asset, document.baseURI).href)
+    .filter(url => !performance.getEntriesByName(url, "resource").length);
+  if (missingAssets.length) {
+    reject(`No renderer resource timing entry for: ${missingAssets.join(", ")}. This check uses the renderer's timing log, not the game executable.`);
+  }
+  if (typeof api.internals?.getEngine !== "function") {
+    reject("The mod API does not expose internals.getEngine().");
+  }
+  const mismatch = engineMismatch(api.internals.getEngine());
+  if (mismatch) reject(mismatch);
 
   const card = document.createElement("section");
   card.className = "precision-path";
