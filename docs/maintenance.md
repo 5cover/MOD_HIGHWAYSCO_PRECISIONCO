@@ -22,7 +22,7 @@ To reproduce the test environment, use the **15:14 Discord attachment of 23 Nove
 
 After rebuilding, reimport `dist/MOD_HIGHWAYSCO_PRECISIONCO` using **Mods > Install from Folder...** with the same manifest ID. **Reload** reactivates the installed snapshot; it does not read the edited folder. This difference from the generic API guide was confirmed on the pinned build. If the old generic error still appears, check that the new bundle was imported before interpreting it.
 
-The [manifest](../mod/mod.json) declares mod API v1; the [startup check](../src/index.ts) only checks that `api.internals.getEngine()` is available and returns the native engine shape Path uses. The error distinguishes a missing getter, a non-object result, and specific missing or invalid engine members. A matching shape is not a promise that an untested build behaves identically; Path still runs native validation before construction.
+The [manifest](../mod.json) declares mod API v1; the [startup check](../src/index.ts) only checks that `api.internals.getEngine()` is available and returns the native engine shape Path uses. The error distinguishes a missing getter, a non-object result, and specific missing or invalid engine members. A matching shape is not a promise that an untested build behaves identically; Path still runs native validation before construction.
 
 An older bundle used Resource Timing as an archive fingerprint. The player saw both script entries missing on Windows because Electron serves the game over `app://highways`, while the renderer tests served the same JS over HTTP. The timing check was removed rather than adapted to another archive fingerprint. If you see that error, reimport the rebuilt bundle instead of replacing the game archive.
 

@@ -3,7 +3,7 @@
 ## Project Structure
 
 - `src/index.ts` registers the Path tool and manages the UI lifecycle. `src/native.ts` handles native snapping, validation, cost, and commit. Keep the portable geometry, search, and speed model in `src/solver/`.
-- `mod/` contains the game manifest and stylesheet. `scripts/build.mjs` bundles the mod into `dist/MOD_HIGHWAYSCO_PRECISIONCO/`. Do not commit generated output, dependencies, or game assets.
+- The root directory contains the game manifest and stylesheet. `scripts/build.mjs` bundles the mod into `dist/MOD_HIGHWAYSCO_PRECISIONCO/`. Do not commit generated output, dependencies, or game assets.
 - Unit tests live beside source files; renderer fixtures live in `tests/renderer/`. See [the maintenance handoff](docs/maintenance.md) for native adapter details and test archive provenance.
 
 ## Build and Local Development

@@ -12,6 +12,6 @@ await Promise.all([
     bundle: true,
     target: "es2022",
   }),
-  copyFile("mod/mod.json", destination + "/mod.json"),
-  copyFile("mod/styles.css", destination + "/styles.css"),
+  copyFile("mod.json", destination + "/mod.json"),
+  copyFile("styles.css", destination + "/styles.css"),
 ]);
